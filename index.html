@@ -5,12 +5,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CHECK V2 Scanner</title>
-
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <style>
 * { box-sizing: border-box; }
-
 body {
   margin: 0;
   padding: 20px;
@@ -19,22 +17,16 @@ body {
   font-family: Arial, sans-serif;
   text-align: center;
 }
-
 h2 { margin-bottom: 10px; }
-
-p { color: #ddd; }
-
 #reader {
   width: 100%;
   max-width: 450px;
   margin: 20px auto;
 }
-
 #reader video {
   width: 100% !important;
   border-radius: 12px;
 }
-
 button {
   width: 100%;
   max-width: 450px;
@@ -44,19 +36,9 @@ button {
   border-radius: 10px;
   font-size: 17px;
   font-weight: bold;
-  cursor: pointer;
 }
-
-#start {
-  background: #16885c;
-  color: white;
-}
-
-#stop {
-  background: #c0392b;
-  color: white;
-}
-
+#start { background: #16885c; color: white; }
+#stop { background: #c0392b; color: white; }
 #result {
   max-width: 450px;
   margin: 18px auto;
@@ -70,21 +52,15 @@ button {
 </head>
 
 <body>
-
-<h2>📦 CHECK V2</h2>
+<h2>📦 CHECK V2 Scanner</h2>
 <p>สแกนบาร์โค้ดสินค้า</p>
 
 <div id="reader"></div>
 
-<button id="start" onclick="startScan()">
-  📷 เริ่มสแกน
-</button>
+<button id="start" onclick="startScan()">📷 เริ่มสแกน</button>
+<button id="stop" onclick="stopScan()">ปิดกล้อง</button>
 
-<button id="stop" onclick="stopScan()">
-  ปิดกล้อง
-</button>
-
-<div id="result">รอการสแกน...</div>
+<div id="result">กดเริ่มสแกนเพื่อเปิดกล้อง</div>
 
 <script>
 let scanner = null;
@@ -95,15 +71,12 @@ async function startScan() {
   if (running || completed) return;
 
   if (!window.Html5Qrcode) {
-    document.getElementById('result').textContent =
-      'โหลดระบบสแกนไม่สำเร็จ กรุณารีเฟรชหน้า';
+    showMessage('โหลดระบบสแกนไม่สำเร็จ กรุณารีเฟรช');
     return;
   }
 
   scanner = new Html5Qrcode('reader');
-
-  document.getElementById('result').textContent =
-    'กำลังเปิดกล้อง...';
+  showMessage('กำลังเปิดกล้อง...');
 
   try {
     await scanner.start(
@@ -126,76 +99,67 @@ async function startScan() {
         completed = true;
         const sku = String(decodedText).trim();
 
-        document.getElementById('result').textContent =
-          'สแกนสำเร็จ: ' + sku +
-          '\nกำลังส่งกลับ CHECK V2...';
+        showMessage('สแกนสำเร็จ: ' + sku + '\nกำลังส่งกลับหน้าหลัก...');
 
         await stopCamera();
 
-        // ส่ง SKU กลับหน้าหลัก
-        if (window.opener && !window.opener.closed) {
+        try {
+          if (!window.opener || window.opener.closed) {
+            showMessage('ไม่พบหน้าหลัก CHECK V2 กรุณากลับไปเปิดจากปุ่มสแกนในแอป');
+            return;
+          }
+
           window.opener.postMessage({
             type: 'CHECK_V2_SCAN',
             sku: sku
-          }, 'https://script.google.com');
+          }, '*');
 
           window.opener.focus();
 
-          document.getElementById('result').textContent =
-            'ส่งรหัสสินค้าเรียบร้อยแล้ว กำลังกลับหน้าหลัก...';
+          showMessage('ส่งรหัสแล้ว กำลังกลับหน้าหลัก...');
 
-          setTimeout(function() {
+          setTimeout(() => {
             window.close();
           }, 700);
 
-        } else {
-          document.getElementById('result').textContent =
-            'สแกนสำเร็จ: ' + sku +
-            '\nไม่พบหน้าหลัก กรุณากลับไป CHECK V2 และลองใหม่';
+        } catch (error) {
+          showMessage('ส่งกลับไม่สำเร็จ: ' + error.message);
         }
       },
       function() {}
     );
 
     running = true;
-
-    document.getElementById('result').textContent =
-      'เปิดกล้องแล้ว กรุณาเล็งไปที่บาร์โค้ด';
+    showMessage('เปิดกล้องแล้ว กรุณาเล็งไปที่บาร์โค้ด');
 
   } catch (error) {
     running = false;
-
-    document.getElementById('result').textContent =
-      'เปิดกล้องไม่สำเร็จ: ' +
-      (error.message || String(error));
+    showMessage('เปิดกล้องไม่สำเร็จ: ' + (error.message || error));
   }
 }
 
-async function stopCamera() {
-  if (scanner) {
-    try {
-      if (running) {
-        await scanner.stop();
-      }
-    } catch (error) {}
+function showMessage(message) {
+  document.getElementById('result').textContent = message;
+}
 
-    try {
-      await scanner.clear();
-    } catch (error) {}
-  }
+async function stopCamera() {
+  if (!scanner) return;
+
+  try {
+    if (running) await scanner.stop();
+  } catch (e) {}
+
+  try {
+    await scanner.clear();
+  } catch (e) {}
 
   running = false;
 }
 
 async function stopScan() {
   await stopCamera();
-
-  if (!completed) {
-    document.getElementById('result').textContent =
-      'ปิดกล้องแล้ว';
-  }
+  if (!completed) showMessage('ปิดกล้องแล้ว');
 }
 </script>
-
 </body>
 </html>
