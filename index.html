@@ -6,60 +6,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CHECK V2 Scanner</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-
 <style>
 * { box-sizing: border-box; }
 body {
-  margin: 0;
-  padding: 20px;
-  background: #1d1723;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
+  margin: 0; padding: 20px;
+  background: #1d1723; color: white;
+  font-family: Arial, sans-serif; text-align: center;
 }
-h2 { margin-bottom: 10px; }
-#reader {
-  width: 100%;
-  max-width: 450px;
-  margin: 20px auto;
-}
-#reader video {
-  width: 100% !important;
-  border-radius: 12px;
-}
+#reader { width: 100%; max-width: 450px; margin: 20px auto; }
+#reader video { width: 100% !important; border-radius: 12px; }
 button {
-  width: 100%;
-  max-width: 450px;
-  padding: 15px;
-  margin: 7px auto;
-  border: 0;
-  border-radius: 10px;
-  font-size: 17px;
-  font-weight: bold;
+  width: 100%; max-width: 450px; padding: 15px;
+  margin: 7px auto; border: 0; border-radius: 10px;
+  font-size: 17px; font-weight: bold;
 }
 #start { background: #16885c; color: white; }
 #stop { background: #c0392b; color: white; }
 #result {
-  max-width: 450px;
-  margin: 18px auto;
-  padding: 16px;
-  background: #33283d;
-  border-radius: 10px;
-  overflow-wrap: anywhere;
-  line-height: 1.7;
+  max-width: 450px; margin: 18px auto; padding: 16px;
+  background: #33283d; border-radius: 10px;
+  overflow-wrap: anywhere; line-height: 1.7;
 }
 </style>
 </head>
-
 <body>
 <h2>📦 CHECK V2 Scanner</h2>
 <p>สแกนบาร์โค้ดสินค้า</p>
-
 <div id="reader"></div>
-
 <button id="start" onclick="startScan()">📷 เริ่มสแกน</button>
 <button id="stop" onclick="stopScan()">ปิดกล้อง</button>
-
 <div id="result">กดเริ่มสแกนเพื่อเปิดกล้อง</div>
 
 <script>
@@ -70,17 +45,12 @@ let completed = false;
 async function startScan() {
   if (running || completed) return;
 
-  if (!window.Html5Qrcode) {
-    showMessage('โหลดระบบสแกนไม่สำเร็จ กรุณารีเฟรช');
-    return;
-  }
-
-  scanner = new Html5Qrcode('reader');
-  showMessage('กำลังเปิดกล้อง...');
+  scanner = new Html5Qrcode("reader");
+  showMessage("กำลังเปิดกล้อง...");
 
   try {
     await scanner.start(
-      { facingMode: 'environment' },
+      { facingMode: "environment" },
       {
         fps: 10,
         qrbox: { width: 280, height: 140 },
@@ -95,70 +65,69 @@ async function startScan() {
       },
       async function(decodedText) {
         if (completed) return;
-
         completed = true;
-        const sku = String(decodedText).trim();
 
-        showMessage('สแกนสำเร็จ: ' + sku + '\nกำลังส่งกลับหน้าหลัก...');
+        const sku = String(decodedText).trim();
+        showMessage("สแกนได้: " + sku + "\nกำลังส่งกลับหน้าหลัก...");
 
         await stopCamera();
 
-        try {
-          if (!window.opener || window.opener.closed) {
-            showMessage('ไม่พบหน้าหลัก CHECK V2 กรุณากลับไปเปิดจากปุ่มสแกนในแอป');
-            return;
-          }
-
-          window.opener.postMessage({
-            type: 'CHECK_V2_SCAN',
-            sku: sku
-          }, '*');
-
-          window.opener.focus();
-
-          showMessage('ส่งรหัสแล้ว กำลังกลับหน้าหลัก...');
-
-          setTimeout(() => {
-            window.close();
-          }, 700);
-
-        } catch (error) {
-          showMessage('ส่งกลับไม่สำเร็จ: ' + error.message);
+        if (!window.opener || window.opener.closed) {
+          completed = false;
+          showMessage("ไม่พบหน้าหลัก กรุณาเปิดหน้านี้จากปุ่มสแกนใน CHECK V2");
+          return;
         }
+
+        window.addEventListener("message", function ack(event) {
+          if (event.origin !== "https://script.google.com" &&
+              !event.origin.endsWith(".googleusercontent.com")) return;
+
+          if (event.data && event.data.type === "CHECK_V2_ACK") {
+            window.removeEventListener("message", ack);
+            showMessage("รับ SKU แล้ว กำลังปิดหน้าสแกน...");
+            setTimeout(() => window.close(), 500);
+          }
+        });
+
+        window.opener.postMessage({
+          type: "CHECK_V2_SCAN",
+          sku: sku
+        }, "*");
+
+        showMessage("ส่งรหัสแล้ว กำลังรอหน้าหลักยืนยัน...");
+        
+        setTimeout(() => {
+          if (!window.closed) {
+            showMessage("หากยังไม่กลับหน้าหลัก กรุณากลับไปตรวจสอบช่อง SKU");
+          }
+        }, 2500);
       },
       function() {}
     );
 
     running = true;
-    showMessage('เปิดกล้องแล้ว กรุณาเล็งไปที่บาร์โค้ด');
-
+    showMessage("เปิดกล้องแล้ว กรุณาเล็งไปที่บาร์โค้ด");
   } catch (error) {
-    running = false;
-    showMessage('เปิดกล้องไม่สำเร็จ: ' + (error.message || error));
+    showMessage("เปิดกล้องไม่สำเร็จ: " + error.message);
   }
 }
 
 function showMessage(message) {
-  document.getElementById('result').textContent = message;
+  document.getElementById("result").textContent = message;
 }
 
 async function stopCamera() {
   if (!scanner) return;
-
   try {
     if (running) await scanner.stop();
-  } catch (e) {}
-
-  try {
-    await scanner.clear();
-  } catch (e) {}
-
+  } catch(e) {}
+  try { await scanner.clear(); } catch(e) {}
   running = false;
 }
 
 async function stopScan() {
   await stopCamera();
-  if (!completed) showMessage('ปิดกล้องแล้ว');
+  if (!completed) showMessage("ปิดกล้องแล้ว");
 }
 </script>
 </body>
