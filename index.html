@@ -1,0 +1,113 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHECK V2 Scanner</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+body {
+  margin: 0;
+  padding: 20px;
+  background: #1d1723;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h2 { color: #fff; }
+#reader {
+  width: 100%;
+  max-width: 420px;
+  margin: 20px auto;
+}
+button {
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 16px;
+  margin: 8px;
+  cursor: pointer;
+}
+#start { background: #28a745; color: white; }
+#stop { background: #dc3545; color: white; }
+#result {
+  margin: 20px auto;
+  padding: 15px;
+  background: #33283d;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+<body>
+
+<h2>CHECK V2 - สแกนบาร์โค้ด</h2>
+<p>กดปุ่มเริ่มสแกนและอนุญาตให้ใช้กล้อง</p>
+
+<div id="reader"></div>
+
+<button id="start" onclick="startScan()">เริ่มสแกน</button>
+<button id="stop" onclick="stopScan()">หยุดกล้อง</button>
+
+<div id="result">รอการสแกน...</div>
+
+<script>
+let scanner = null;
+let running = false;
+
+function startScan() {
+  if (running) return;
+
+  if (!window.Html5Qrcode) {
+    document.getElementById("result").innerText =
+      "โหลดระบบสแกนไม่สำเร็จ กรุณาลองใหม่";
+    return;
+  }
+
+  scanner = new Html5Qrcode("reader");
+
+  scanner.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: { width: 280, height: 150 } },
+    function(decodedText) {
+      if (!running) return;
+
+      running = false;
+      document.getElementById("result").innerText =
+        "สแกนสำเร็จ: " + decodedText;
+
+      scanner.stop().then(() => {
+        scanner.clear();
+      }).catch(() => {});
+
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({
+          type: "CHECK_V2_SCAN",
+          sku: decodedText
+        }, "*");
+      }
+    }
+  ).then(() => {
+    running = true;
+  }).catch(error => {
+    document.getElementById("result").innerText =
+      "เปิดกล้องไม่สำเร็จ: " + error;
+  });
+}
+
+function stopScan() {
+  if (scanner && running) {
+    scanner.stop().then(() => {
+      running = false;
+      scanner.clear();
+      document.getElementById("result").innerText = "หยุดกล้องแล้ว";
+    }).catch(error => {
+      document.getElementById("result").innerText = error;
+    });
+  }
+}
+</script>
+
+</body>
+</html>
